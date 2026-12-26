@@ -238,7 +238,6 @@ function masthead(edition, { showArchive = true } = {}) {
       </div>
     </div>
     <div class="masthead">
-      <p class="kicker">Family briefing</p>
       <h1 class="site-title"><a href="/">${escapeHtml(SITE_NAME)}</a></h1>
       <p class="subtitle">${escapeHtml(SITE_SUBTITLE)}</p>
       <p class="edition-meta">
@@ -392,7 +391,6 @@ function renderArchivePage(editions) {
       </div>
     </div>
     <div class="masthead">
-      <p class="kicker">Family briefing</p>
       <h1 class="site-title"><a href="/">${escapeHtml(SITE_NAME)}</a></h1>
       <p class="subtitle">${escapeHtml(SITE_SUBTITLE)}</p>
     </div>
@@ -425,7 +423,6 @@ function renderNotFound() {
       </div>
     </div>
     <div class="masthead">
-      <p class="kicker">Family briefing</p>
       <h1 class="site-title"><a href="/">${escapeHtml(SITE_NAME)}</a></h1>
       <p class="subtitle">${escapeHtml(SITE_SUBTITLE)}</p>
     </div>
