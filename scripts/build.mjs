@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isFullyItalic, makePreview } from "./preview.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const EDITIONS_DIR = join(ROOT, "editions");
@@ -211,6 +212,13 @@ function layout({ title, description, body }) {
   <link rel="stylesheet" href="/assets/styles.css">
   ${themeBootScript()}
   <script src="/assets/theme.js" defer></script>
+  <script src="/assets/stories.js" defer></script>
+  <noscript>
+    <style>
+      .edition-toolbar,
+      .story-collapse { display: none !important; }
+    </style>
+  </noscript>
 </head>
 <body>
   <a class="skip-link" href="#content">Skip to content</a>
@@ -247,11 +255,47 @@ function jumpNav(edition) {
   const items = edition.sections
     .map((section) => `<li><a href="#${escapeHtml(section.id)}">${escapeHtml(section.label)}</a></li>`)
     .join("");
-  return `<nav class="jump-nav" aria-label="Edition sections"><ul>${items}</ul></nav>`;
+  return `<nav class="jump-nav" aria-label="Edition sections">
+    <ul>${items}</ul>
+    <div class="edition-toolbar">
+      <button class="stories-toggle" type="button" data-stories-toggle aria-pressed="false">Expand all</button>
+    </div>
+  </nav>`;
 }
 
-function renderStory(story) {
-  const paragraphs = story.paragraphs.map((paragraph) => `<p>${inline(paragraph)}</p>`).join("\n");
+function previewHtml(paragraph) {
+  const preview = makePreview(paragraph);
+  const html = escapeHtml(preview);
+  return isFullyItalic(paragraph) ? `<em>${html}</em>` : html;
+}
+
+function storyCue() {
+  return `<span class="story-cue">
+        <span class="story-cue-more">Read more</span>
+        <span class="story-cue-less">Show less</span>
+        <span class="story-chevron" aria-hidden="true"></span>
+      </span>`;
+}
+
+function renderCollapsible({ id, headline, paragraphs, extras = "" }) {
+  const previewSource = paragraphs[0] || "";
+  const body = paragraphs.map((paragraph) => `<p>${inline(paragraph)}</p>`).join("\n");
+
+  return `<details class="story-details" id="${escapeHtml(id)}">
+      <summary class="story-summary">
+        <h3>${inline(headline)}</h3>
+        <p class="story-preview">${previewHtml(previewSource)}</p>
+        ${storyCue()}
+      </summary>
+      <div class="story-body">
+        ${body}
+        ${extras}
+        <button class="story-collapse" type="button" data-story-collapse>Show less</button>
+      </div>
+    </details>`;
+}
+
+function renderStory(story, id) {
   const why = story.why
     ? `<aside class="callout callout-why"><span class="callout-label">Why it matters</span><p>${inline(story.why)}</p></aside>`
     : "";
@@ -261,25 +305,28 @@ function renderStory(story) {
   const source = story.source ? `<p class="source">Source: ${escapeHtml(story.source)}</p>` : "";
 
   return `<article class="story">
-    <h3>${inline(story.headline)}</h3>
-    ${paragraphs}
-    ${why}
-    ${watch}
-    ${source}
+    ${renderCollapsible({
+      id,
+      headline: story.headline,
+      paragraphs: story.paragraphs,
+      extras: `${why}\n    ${watch}\n    ${source}`,
+    })}
   </article>`;
 }
 
 function renderExplainer(section) {
   const story = section.stories[0];
   if (!story) return "";
-  const paragraphs = story.paragraphs.map((paragraph) => `<p>${inline(paragraph)}</p>`).join("\n");
   const source = story.source ? `<p class="source">Source: ${escapeHtml(story.source)}</p>` : "";
   return `<section class="section explainer" id="${escapeHtml(section.id)}">
     <p class="explainer-kicker">Weekly explainer · How It Works</p>
     <h2 class="section-title">${escapeHtml(section.label)}</h2>
-    <h3>${inline(story.headline)}</h3>
-    ${paragraphs}
-    ${source}
+    ${renderCollapsible({
+      id: `${section.id}-story`,
+      headline: story.headline,
+      paragraphs: story.paragraphs,
+      extras: source,
+    })}
   </section>`;
 }
 
@@ -287,7 +334,9 @@ function renderEditionBody(edition) {
   return edition.sections
     .map((section) => {
       if (section.explainer) return renderExplainer(section);
-      const stories = section.stories.map(renderStory).join("\n");
+      const stories = section.stories
+        .map((story, index) => renderStory(story, `${section.id}-story-${index + 1}`))
+        .join("\n");
       return `<section class="section" id="${escapeHtml(section.id)}">
         <h2 class="section-title">${escapeHtml(section.title)}</h2>
         ${stories}
@@ -410,6 +459,7 @@ function build() {
 
   copyFileSync(join(ROOT, "src", "styles.css"), join(DIST, "assets", "styles.css"));
   copyFileSync(join(ROOT, "src", "theme.js"), join(DIST, "assets", "theme.js"));
+  copyFileSync(join(ROOT, "src", "stories.js"), join(DIST, "assets", "stories.js"));
   copyFileSync(join(ROOT, "public", "favicon.svg"), join(DIST, "favicon.svg"));
   copyFileSync(join(ROOT, "CNAME"), join(DIST, "CNAME"));
   writeFileSync(join(DIST, ".nojekyll"), "");
