@@ -7,7 +7,7 @@ This repository builds a self-contained static site and publishes it with GitHub
 ## Add a new edition
 
 1. Copy the latest file in `editions/` to a new Markdown file named for the publication date, for example `editions/2026-12-29.md`.
-2. Keep the same structure: title, date line, section headings (`##`), story headlines (`###`), **Why it matters**, optional **Watch the framing**, and a plain-text `*Source: ...*` line. Do not add links to outside news sites. The build automatically writes a one- or two-sentence preview from each article’s opening paragraph, including the weekly How It Works explainer.
+2. Keep the same structure: title, date line, section headings (`##`), story headlines (`###`), **Why it matters**, optional **Watch the framing**, and a plain-text `*Source: ...*` or `*Sources: ...*` line. An optional italic 1–2 sentence preview may sit directly under each headline; the build uses that as the collapsed preview and otherwise writes a one- or two-sentence preview from the article’s opening paragraph. Saturday editions may include a weekly How It Works explainer; other days can omit it. Do not add links to outside news sites.
 3. Commit and push to `main`. GitHub Actions builds the site and deploys it.
 
 Local preview:

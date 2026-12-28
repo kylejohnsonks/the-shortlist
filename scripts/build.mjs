@@ -87,15 +87,19 @@ function parseEdition(markdown, slug) {
     section = null;
   };
 
+  const newStory = (headline) => ({
+    headline,
+    preview: null,
+    paragraphs: [],
+    why: null,
+    watch: null,
+    source: null,
+    sourceLabel: "Source",
+  });
+
   const ensureExplainerStory = () => {
     if (section?.explainer && !story) {
-      story = {
-        headline: section.title.replace(/^Weekly Explainer:\s*/i, ""),
-        paragraphs: [],
-        why: null,
-        watch: null,
-        source: null,
-      };
+      story = newStory(section.title.replace(/^Weekly Explainer:\s*/i, ""));
     }
   };
 
@@ -122,13 +126,7 @@ function parseEdition(markdown, slug) {
     if (trimmed.startsWith("### ")) {
       flushStory();
       if (!section) throw new Error(`${slug}: story found before a section`);
-      story = {
-        headline: trimmed.slice(4).trim(),
-        paragraphs: [],
-        why: null,
-        watch: null,
-        source: null,
-      };
+      story = newStory(trimmed.slice(4).trim());
       continue;
     }
 
@@ -149,9 +147,19 @@ function parseEdition(markdown, slug) {
       continue;
     }
 
-    const source = trimmed.match(/^\*Source:\s*(.*)\*$/);
+    const source = trimmed.match(/^\*(Sources?):\s*(.*)\*$/);
     if (source) {
-      story.source = source[1];
+      story.sourceLabel = source[1];
+      story.source = source[2];
+      continue;
+    }
+
+    if (
+      !story.preview &&
+      story.paragraphs.length === 0 &&
+      isFullyItalic(trimmed)
+    ) {
+      story.preview = trimmed.slice(1, -1).trim();
       continue;
     }
 
@@ -262,7 +270,8 @@ function jumpNav(edition) {
   </nav>`;
 }
 
-function previewHtml(paragraph) {
+function previewHtml(paragraph, dedicatedPreview = null) {
+  if (dedicatedPreview) return escapeHtml(dedicatedPreview);
   const preview = makePreview(paragraph);
   const html = escapeHtml(preview);
   return isFullyItalic(paragraph) ? `<em>${html}</em>` : html;
@@ -276,14 +285,14 @@ function storyCue() {
       </span>`;
 }
 
-function renderCollapsible({ id, headline, paragraphs, extras = "" }) {
+function renderCollapsible({ id, headline, paragraphs, preview = null, extras = "" }) {
   const previewSource = paragraphs[0] || "";
   const body = paragraphs.map((paragraph) => `<p>${inline(paragraph)}</p>`).join("\n");
 
   return `<details class="story-details" id="${escapeHtml(id)}">
       <summary class="story-summary">
         <h3>${inline(headline)}</h3>
-        <p class="story-preview">${previewHtml(previewSource)}</p>
+        <p class="story-preview">${previewHtml(previewSource, preview)}</p>
         ${storyCue()}
       </summary>
       <div class="story-body">
@@ -301,13 +310,16 @@ function renderStory(story, id) {
   const watch = story.watch
     ? `<aside class="callout callout-watch"><span class="callout-label">Watch the framing</span><p>${inline(story.watch)}</p></aside>`
     : "";
-  const source = story.source ? `<p class="source">Source: ${escapeHtml(story.source)}</p>` : "";
+  const source = story.source
+    ? `<p class="source">${escapeHtml(story.sourceLabel || "Source")}: ${escapeHtml(story.source)}</p>`
+    : "";
 
   return `<article class="story">
     ${renderCollapsible({
       id,
       headline: story.headline,
       paragraphs: story.paragraphs,
+      preview: story.preview,
       extras: `${why}\n    ${watch}\n    ${source}`,
     })}
   </article>`;
@@ -316,7 +328,9 @@ function renderStory(story, id) {
 function renderExplainer(section) {
   const story = section.stories[0];
   if (!story) return "";
-  const source = story.source ? `<p class="source">Source: ${escapeHtml(story.source)}</p>` : "";
+  const source = story.source
+    ? `<p class="source">${escapeHtml(story.sourceLabel || "Source")}: ${escapeHtml(story.source)}</p>`
+    : "";
   return `<section class="section explainer" id="${escapeHtml(section.id)}">
     <p class="explainer-kicker">Weekly explainer · How It Works</p>
     <h2 class="section-title">${escapeHtml(section.label)}</h2>
@@ -324,6 +338,7 @@ function renderExplainer(section) {
       id: `${section.id}-story`,
       headline: story.headline,
       paragraphs: story.paragraphs,
+      preview: story.preview,
       extras: source,
     })}
   </section>`;
