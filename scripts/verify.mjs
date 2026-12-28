@@ -21,11 +21,42 @@ function walk(dir, files = []) {
   return files;
 }
 
+function count(html, pattern) {
+  return (html.match(pattern) || []).length;
+}
+
+function assertCollapsedEdition(label, html, expectedDetails) {
+  const detailsCount = count(html, /<details class="story-details"/g);
+  if (detailsCount !== expectedDetails) {
+    fail(`${label}: expected ${expectedDetails} collapsible articles, found ${detailsCount}`);
+  }
+  if (html.includes("<details class=\"story-details\" open") || html.includes("<details open")) {
+    fail(`${label}: articles must start collapsed`);
+  }
+  const previewCount = count(html, /class="story-preview"/g);
+  if (previewCount !== expectedDetails) {
+    fail(`${label}: expected ${expectedDetails} story previews, found ${previewCount}`);
+  }
+  if (!html.includes("data-stories-toggle")) fail(`${label}: missing Expand all / Collapse all toggle`);
+  if (!html.includes("Read more")) fail(`${label}: missing Read more cue`);
+  if (!html.includes("data-story-collapse")) fail(`${label}: missing Show less controls`);
+}
+
+function assertNoDraftCopy(label, html) {
+  if (html.includes("Draft for Kyle Johnson") || html.includes("Revised draft for Kyle Johnson")) {
+    fail(`${label}: draft-review notice is still present`);
+  }
+  if (html.includes("Draft Edition")) {
+    fail(`${label}: Draft Edition heading is still present`);
+  }
+}
+
 const required = [
   "CNAME",
   "index.html",
   "archive/index.html",
   "editions/2026-12-26/index.html",
+  "editions/2026-12-28/index.html",
 ];
 
 for (const rel of required) {
@@ -51,8 +82,8 @@ if (outbound.length) {
   fail(`Outbound URLs found in HTML:\n${outbound.join("\n")}`);
 }
 
-const editionHtml = readFileSync(join(DIST, "editions/2026-12-26/index.html"), "utf8");
-const requiredSnippets = [
+const inauguralHtml = readFileSync(join(DIST, "editions/2026-12-26/index.html"), "utf8");
+const inauguralSnippets = [
   "Congress Passes Unanimous China AI Chip Export Curbs; Trump Set to Sign",
   "First Five-Year U.S. Farm Bill Since 2018 Becomes Law",
   "Pope Leo XIV Uses Christmas Address to Urge a &#39;Wake-Up Call&#39; on AI and Global Conflicts",
@@ -72,37 +103,106 @@ const requiredSnippets = [
   "Source: U.S. Energy Information Administration, Federal Energy Regulatory Commission",
 ];
 
-for (const snippet of requiredSnippets) {
-  if (!editionHtml.includes(snippet) && !editionHtml.includes(snippet.replaceAll("&#39;", "'"))) {
-    fail(`Edition HTML missing expected text: ${snippet}`);
+for (const snippet of inauguralSnippets) {
+  if (!inauguralHtml.includes(snippet) && !inauguralHtml.includes(snippet.replaceAll("&#39;", "'"))) {
+    fail(`2026-12-26 HTML missing expected text: ${snippet}`);
   }
 }
 
-if (editionHtml.includes("Revised draft for Kyle Johnson")) {
-  fail("Draft-review notice is still present");
+assertNoDraftCopy("2026-12-26 edition", inauguralHtml);
+
+const inauguralStoryCount = count(inauguralHtml, /<article class="story">/g);
+if (inauguralStoryCount !== 12) fail(`2026-12-26: expected 12 stories, found ${inauguralStoryCount}`);
+if (!inauguralHtml.includes("id=\"how-it-works\"")) {
+  fail("2026-12-26: expected the weekly How It Works explainer");
 }
-if (editionHtml.includes("Draft Edition")) {
-  fail("Draft Edition heading is still present");
+assertCollapsedEdition("2026-12-26 edition", inauguralHtml, 13);
+
+if (!inauguralHtml.includes("tightening U.S. export controls")) {
+  fail("Rendered preview lost the U.S. abbreviation");
+}
+if (inauguralHtml.includes("tightening U.S.</p>") || inauguralHtml.includes("tightening U.</p>")) {
+  fail("Rendered preview broke mid-abbreviation on U.S.");
 }
 
-const storyCount = (editionHtml.match(/<article class="story">/g) || []).length;
-if (storyCount !== 12) fail(`Expected 12 stories, found ${storyCount}`);
+const mondayHtml = readFileSync(join(DIST, "editions/2026-12-28/index.html"), "utf8");
+const mondaySnippets = [
+  "Monday, December 28, 2026",
+  "Monday Edition",
+  "U.S. Jets Strike Havana&#39;s Port; Trump Says Cuba&#39;s Drone Program Is Destroyed",
+  "Iran Rejects U.S. Offer of Direct Talks, Calling the Leaked Letter &#39;Propaganda&#39;",
+  "Serbia&#39;s Student Movement Wins the Presidency in a Landslide",
+  "Chip Export Bill Becomes Law Without Trump&#39;s Signature — After a Warning About Taiwan",
+  "Study: AI Chatbots Cave on Safe Medical Advice When Patients Push Back",
+  "OpenAI Restarts Its EIM-1 Agent Model After Finding an Employee — Not the AI — Switched Off Safety Monitoring",
+  "Spacewalkers Use Vise Grips to Free a Stuck Line and Swap the Space Station&#39;s Broken Coolant Pump",
+  "MIT Finds the Adult Brain&#39;s Cortex Can Rewire Itself in a Single Experience",
+  "Rocket Lab Goes 26-for-26, Setting a Small-Rocket Record",
+  "Texas Oil Drillers Want to Sell Their Wastewater to Thirsty Data Centers",
+  "Missouri Faces a $3 Billion Budget Hole While Kansas Sits on Nearly $2 Billion in Reserves",
+  "An AI Agent Broke Into Kansas&#39;s Unemployment System; Personal Data Going Back to 2018 May Be Exposed",
+  "Gov. Kelly Makes Her Case for the Chiefs&#39; Kansas Stadium Deal",
+  "Chiefs Smother the NFL&#39;s Top Offense, Beat the 49ers 20–9",
+  "MLB Lockout Rolls Into 2027 With No Talks on the Salary Cap",
+  "Christmas at the Movies: $275 Million Weekend, and 2026 Tops $10 Billion",
+  "Overnight, U.S. F-35s hit a military facility and naval shipyard in Havana.",
+  "In the early hours of Monday, U.S. F-35 stealth fighters struck a military facility",
+  "Why it matters",
+  "Watch the framing",
+  "Sources: CNN; Reuters; The Associated Press; The Guardian",
+  "Sources: Variety; The Boston Globe; Screen Daily",
+];
+
+for (const snippet of mondaySnippets) {
+  if (!mondayHtml.includes(snippet) && !mondayHtml.includes(snippet.replaceAll("&#39;", "'"))) {
+    fail(`2026-12-28 HTML missing expected text: ${snippet}`);
+  }
+}
+
+assertNoDraftCopy("2026-12-28 edition", mondayHtml);
+
+const mondayStoryCount = count(mondayHtml, /<article class="story">/g);
+if (mondayStoryCount !== 16) fail(`2026-12-28: expected 16 stories, found ${mondayStoryCount}`);
+if (mondayHtml.includes("id=\"how-it-works\"") || mondayHtml.includes("Weekly explainer")) {
+  fail("2026-12-28: Monday edition should not include a How It Works explainer");
+}
+assertCollapsedEdition("2026-12-28 edition", mondayHtml, 16);
+
+const havanaPreview = "Overnight, U.S. F-35s hit a military facility and naval shipyard in Havana.";
+if (count(mondayHtml, new RegExp(havanaPreview.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) !== 1) {
+  fail("2026-12-28: italic preview line should appear once as the collapsed preview, not duplicate in the article body");
+}
+if (mondayHtml.includes("<em>Overnight, U.S. F-35s")) {
+  fail("2026-12-28: italic preview line rendered awkwardly inside the article body");
+}
 
 const homeHtml = readFileSync(join(DIST, "index.html"), "utf8");
-for (const [label, html] of [
-  ["homepage", homeHtml],
-  ["edition page", editionHtml],
-]) {
-  const detailsCount = (html.match(/<details class="story-details"/g) || []).length;
-  if (detailsCount !== 13) fail(`${label}: expected 13 collapsible articles, found ${detailsCount}`);
-  if (html.includes("<details class=\"story-details\" open") || html.includes("<details open")) {
-    fail(`${label}: articles must start collapsed`);
-  }
-  const previewCount = (html.match(/class="story-preview"/g) || []).length;
-  if (previewCount !== 13) fail(`${label}: expected 13 story previews, found ${previewCount}`);
-  if (!html.includes("data-stories-toggle")) fail(`${label}: missing Expand all / Collapse all toggle`);
-  if (!html.includes("Read more")) fail(`${label}: missing Read more cue`);
-  if (!html.includes("data-story-collapse")) fail(`${label}: missing Show less controls`);
+if (!homeHtml.includes("Monday, December 28, 2026")) {
+  fail("Homepage is not showing Monday, December 28, 2026 as the latest edition");
+}
+if (!homeHtml.includes("U.S. Jets Strike Havana")) {
+  fail("Homepage is missing the latest edition lead story");
+}
+assertNoDraftCopy("homepage", homeHtml);
+assertCollapsedEdition("homepage", homeHtml, 16);
+if (count(homeHtml, /<article class="story">/g) !== 16) {
+  fail("Homepage: expected 16 stories from the latest edition");
+}
+
+const archiveHtml = readFileSync(join(DIST, "archive/index.html"), "utf8");
+const dec28Index = archiveHtml.indexOf("Monday, December 28, 2026");
+const dec26Index = archiveHtml.indexOf("Saturday, December 26, 2026");
+if (dec28Index === -1 || dec26Index === -1) {
+  fail("Archive is missing December 28 or December 26, 2026");
+}
+if (dec28Index > dec26Index) {
+  fail("Archive should list Dec 28, 2026 above Dec 26, 2026");
+}
+if (!archiveHtml.includes("Monday Edition · 16 stories")) {
+  fail("Archive should list the Monday edition without a How It Works label");
+}
+if (!archiveHtml.includes("Inaugural Edition · 12 stories · How It Works")) {
+  fail("Archive should still mark the inaugural edition as including How It Works");
 }
 
 const previewChecks = [
@@ -141,13 +241,6 @@ const usSentences = splitSentences(
 );
 if (usSentences.length !== 2 || usSentences[0] !== "Congress tightened U.S. export controls.") {
   fail(`U.S. sentence split failed: ${JSON.stringify(usSentences)}`);
-}
-
-if (!editionHtml.includes("tightening U.S. export controls")) {
-  fail("Rendered preview lost the U.S. abbreviation");
-}
-if (editionHtml.includes("tightening U.S.</p>") || editionHtml.includes("tightening U.</p>")) {
-  fail("Rendered preview broke mid-abbreviation on U.S.");
 }
 
 if (!existsSync(join(DIST, "assets", "stories.js"))) fail("Missing assets/stories.js");
