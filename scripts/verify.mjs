@@ -57,6 +57,7 @@ const required = [
   "archive/index.html",
   "editions/2026-12-26/index.html",
   "editions/2026-12-28/index.html",
+  "editions/2026-12-31/index.html",
 ];
 
 for (const rel of required) {
@@ -176,27 +177,82 @@ if (mondayHtml.includes("<em>Overnight, U.S. F-35s")) {
   fail("2026-12-28: italic preview line rendered awkwardly inside the article body");
 }
 
-const homeHtml = readFileSync(join(DIST, "index.html"), "utf8");
-if (!homeHtml.includes("Monday, December 28, 2026")) {
-  fail("Homepage is not showing Monday, December 28, 2026 as the latest edition");
+const thursdayHtml = readFileSync(join(DIST, "editions/2026-12-31/index.html"), "utf8");
+const thursdaySnippets = [
+  "Thursday, December 31, 2026",
+  "Thursday Edition",
+  "Iran Threatens &#39;Painful&#39; Regional War as Trump Weighs New Strikes and Oil Jumps 5%",
+  "Russia and Ukraine Swap 700 Prisoners Ahead of a 48-Hour New Year&#39;s Truce",
+  "U.S. Agencies Warn Frontier AI Math Discoveries Threaten Core Internet Encryption",
+  "Google Says an Intruder Stole Code From Two Gemini 4 Models Over Christmas",
+  "Broadcom Reportedly Lends Oracle Up to $15.7 Billion to Buy Chips for OpenAI",
+  "Trump Signs 15-Year Ban on Chinese Cars While 50% Canadian Auto Tariffs Loom at Midnight",
+  "S&amp;P 500 Ends 2026 on Its First Four-Month Losing Streak Since 1941 as Fed Signals More Rate Hikes",
+  "Britain&#39;s Grid Operator Faces a Record £4.7 Billion Bill Just to Keep the Lights On",
+  "MIT Neuroscientists Argue Brain Waves — Not Just Firing Neurons — Coordinate Consciousness",
+  "FDA Approved About 30 Rare-Disease Treatments in 2026 — Roughly Triple Last Year&#39;s Total",
+  "Kansas Faces a June Deadline to Overhaul Its $8.7 Billion School Formula — And the Special-Ed Numbers Tell Two Stories",
+  "Missouri&#39;s Medicaid Work Rules Begin Tomorrow for 344,669 Adults as Program Costs Hit $20 Billion",
+  "Watchdog Names the Royals&#39; $1.9 Billion Taxpayer-Backed Ballpark Deal 2026&#39;s Worst Economic Development Deal",
+  "MLB&#39;s Looming Lockout Has a Hidden 60-Game Trigger That Could Delay Owners&#39; Next TV Windfall",
+  "Dracula, Frankenstein and Charlie Chaplin Enter the Public Domain Tomorrow — After 95 Years of Corporate Lobbying",
+  "Oil prices surged more than 5% today after reports that the White House is weighing major new military strikes on Iran.",
+  "Crude oil prices jumped more than 5% on Thursday after multiple outlets reported",
+  "a huge share of HTTPS website certificates",
+  "Why it matters",
+  "Watch the framing",
+  "Sources: Reuters; CNN; The Financial Times; The Irish Times",
+  "Sources: Duke Law School Center for the Study of the Public Domain; PCMag",
+];
+
+for (const snippet of thursdaySnippets) {
+  if (!thursdayHtml.includes(snippet) && !thursdayHtml.includes(snippet.replaceAll("&#39;", "'"))) {
+    fail(`2026-12-31 HTML missing expected text: ${snippet}`);
+  }
 }
-if (!homeHtml.includes("U.S. Jets Strike Havana")) {
+
+assertNoDraftCopy("2026-12-31 edition", thursdayHtml);
+
+const thursdayStoryCount = count(thursdayHtml, /<article class="story">/g);
+if (thursdayStoryCount !== 15) fail(`2026-12-31: expected 15 stories, found ${thursdayStoryCount}`);
+if (thursdayHtml.includes("id=\"how-it-works\"") || thursdayHtml.includes("Weekly explainer")) {
+  fail("2026-12-31: Thursday edition should not include a How It Works explainer");
+}
+assertCollapsedEdition("2026-12-31 edition", thursdayHtml, 15);
+
+const iranPreview = "Oil prices surged more than 5% today after reports that the White House is weighing major new military strikes on Iran.";
+if (count(thursdayHtml, new RegExp(iranPreview.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) !== 1) {
+  fail("2026-12-31: italic preview line should appear once as the collapsed preview, not duplicate in the article body");
+}
+if (thursdayHtml.includes("<em>Oil prices surged more than 5%")) {
+  fail("2026-12-31: italic preview line rendered awkwardly inside the article body");
+}
+
+const homeHtml = readFileSync(join(DIST, "index.html"), "utf8");
+if (!homeHtml.includes("Thursday, December 31, 2026")) {
+  fail("Homepage is not showing Thursday, December 31, 2026 as the latest edition");
+}
+if (!homeHtml.includes("Iran Threatens")) {
   fail("Homepage is missing the latest edition lead story");
 }
 assertNoDraftCopy("homepage", homeHtml);
-assertCollapsedEdition("homepage", homeHtml, 16);
-if (count(homeHtml, /<article class="story">/g) !== 16) {
-  fail("Homepage: expected 16 stories from the latest edition");
+assertCollapsedEdition("homepage", homeHtml, 15);
+if (count(homeHtml, /<article class="story">/g) !== 15) {
+  fail("Homepage: expected 15 stories from the latest edition");
 }
 
 const archiveHtml = readFileSync(join(DIST, "archive/index.html"), "utf8");
+const dec31Index = archiveHtml.indexOf("Thursday, December 31, 2026");
 const dec28Index = archiveHtml.indexOf("Monday, December 28, 2026");
 const dec26Index = archiveHtml.indexOf("Saturday, December 26, 2026");
-if (dec28Index === -1 || dec26Index === -1) {
-  fail("Archive is missing December 28 or December 26, 2026");
+if (dec31Index === -1 || dec28Index === -1 || dec26Index === -1) {
+  fail("Archive is missing December 31, December 28, or December 26, 2026");
 }
-if (dec28Index > dec26Index) {
-  fail("Archive should list Dec 28, 2026 above Dec 26, 2026");
+if (!(dec31Index < dec28Index && dec28Index < dec26Index)) {
+  fail("Archive should list Dec 31, 2026 first, then Dec 28, then Dec 26");
+}
+if (!archiveHtml.includes("Thursday Edition · 15 stories")) {
+  fail("Archive should list the Thursday edition without a How It Works label");
 }
 if (!archiveHtml.includes("Monday Edition · 16 stories")) {
   fail("Archive should list the Monday edition without a How It Works label");
