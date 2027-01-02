@@ -58,6 +58,7 @@ const required = [
   "editions/2026-12-26/index.html",
   "editions/2026-12-28/index.html",
   "editions/2026-12-31/index.html",
+  "editions/2027-01-02/index.html",
 ];
 
 for (const rel of required) {
@@ -228,28 +229,96 @@ if (thursdayHtml.includes("<em>Oil prices surged more than 5%")) {
   fail("2026-12-31: italic preview line rendered awkwardly inside the article body");
 }
 
-const homeHtml = readFileSync(join(DIST, "index.html"), "utf8");
-if (!homeHtml.includes("Thursday, December 31, 2026")) {
-  fail("Homepage is not showing Thursday, December 31, 2026 as the latest edition");
+const saturdayHtml = readFileSync(join(DIST, "editions/2027-01-02/index.html"), "utf8");
+const saturdaySnippets = [
+  "Saturday, January 2, 2027",
+  "Saturday Edition",
+  "U.S. and Israel Launch Major New Strikes on Iran; Tehran Retaliates Across the Gulf",
+  "House Democrats Bring Back Budget Rules — With Exemptions for Their Own Biggest Spending Bills",
+  "New Democratic Bills Would Bar Lawmakers, Judges and the President From Owning Individual Stocks",
+  "The FAA Gets an Option to Buy Up to 10% of the AI Company Modernizing Its Air Traffic Systems",
+  "New State AI Laws Take Effect, Requiring Chatbots to Admit They Aren&#39;t Human",
+  "Governments&#39; Investment Funds Pull Back From the U.S. and Pour More Into Asia and AI",
+  "Medicare Starts Paying Negotiated Prices for 15 More Drugs, Including Ozempic",
+  "Xcel Plans an $8 Billion Buildout to Power One Unnamed AI Data Center Customer",
+  "Trump Signs NASA Law Backing a Permanent Moon Base and Extending the Space Station to 2032",
+  "A Blood Test Pointed Doctors to the Right Diagnosis in About Three Out of Four Alzheimer&#39;s Cases They Got Wrong",
+  "Northwestern Cancer Vaccine Works Better by Releasing Its Payload Slowly",
+  "De Soto Council Blocks a Vote on a Data Center Ban After the County Counted Enough Petitions",
+  "Jackson County&#39;s New Executive Rescinds Her Predecessor&#39;s Last-Day Cap on Home Assessments",
+  "Chiefs-49ers Drew 34.2 Million Viewers, the Most Ever for an NFL Sunday Regular-Season Game",
+  "Baseball Owners and Players Face a Double Deadline on February 1 as the Lockout Continues",
+  "HBO&#39;s Harry Potter Premiere Draws a Record 46.8 Million Viewers Despite Calls for a Boycott",
+  "How It Works — A Blood Test for Alzheimer&#39;s",
+  "What&#39;s new since Thursday: The threatened strikes began Friday, and Iran fired back overnight.",
+  "The United States and Israel began a joint campaign against Iran on Friday",
+  "Alzheimer&#39;s disease is associated with amyloid",
+  "Why it matters",
+  "Watch the framing",
+  "Sources: Reuters; Associated Press",
+  "Sources: WashU Medicine; JAMA Neurology; ScienceDaily",
+];
+
+for (const snippet of saturdaySnippets) {
+  if (!saturdayHtml.includes(snippet) && !saturdayHtml.includes(snippet.replaceAll("&#39;", "'"))) {
+    fail(`2027-01-02 HTML missing expected text: ${snippet}`);
+  }
 }
-if (!homeHtml.includes("Iran Threatens")) {
+
+assertNoDraftCopy("2027-01-02 edition", saturdayHtml);
+
+const saturdayStoryCount = count(saturdayHtml, /<article class="story">/g);
+if (saturdayStoryCount !== 16) fail(`2027-01-02: expected 16 stories, found ${saturdayStoryCount}`);
+if (!saturdayHtml.includes("id=\"how-it-works\"")) {
+  fail("2027-01-02: expected the weekly How It Works explainer");
+}
+if (!saturdayHtml.includes("Weekly explainer · How It Works")) {
+  fail("2027-01-02: How It Works explainer should use the same kicker as the Dec 26 edition");
+}
+assertCollapsedEdition("2027-01-02 edition", saturdayHtml, 17);
+
+const strikesPreview = "What's new since Thursday: The threatened strikes began Friday, and Iran fired back overnight. The escalation comes two days before a Democratic Congress, which has promised to restrict the war, takes office.";
+const strikesPreviewEscaped = strikesPreview.replaceAll("'", "&#39;");
+if (
+  count(saturdayHtml, new RegExp(strikesPreview.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) +
+    count(saturdayHtml, new RegExp(strikesPreviewEscaped.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) !==
+  1
+) {
+  fail("2027-01-02: italic preview line should appear once as the collapsed preview, not duplicate in the article body");
+}
+if (saturdayHtml.includes("<em>What&#39;s new since Thursday") || saturdayHtml.includes("<em>What's new since Thursday")) {
+  fail("2027-01-02: italic preview line rendered awkwardly inside the article body");
+}
+
+const homeHtml = readFileSync(join(DIST, "index.html"), "utf8");
+if (!homeHtml.includes("Saturday, January 2, 2027")) {
+  fail("Homepage is not showing Saturday, January 2, 2027 as the latest edition");
+}
+if (!homeHtml.includes("U.S. and Israel Launch Major New Strikes on Iran")) {
   fail("Homepage is missing the latest edition lead story");
 }
 assertNoDraftCopy("homepage", homeHtml);
-assertCollapsedEdition("homepage", homeHtml, 15);
-if (count(homeHtml, /<article class="story">/g) !== 15) {
-  fail("Homepage: expected 15 stories from the latest edition");
+assertCollapsedEdition("homepage", homeHtml, 17);
+if (count(homeHtml, /<article class="story">/g) !== 16) {
+  fail("Homepage: expected 16 stories from the latest edition");
+}
+if (!homeHtml.includes("id=\"how-it-works\"")) {
+  fail("Homepage: expected the weekly How It Works explainer from the latest edition");
 }
 
 const archiveHtml = readFileSync(join(DIST, "archive/index.html"), "utf8");
+const jan2Index = archiveHtml.indexOf("Saturday, January 2, 2027");
 const dec31Index = archiveHtml.indexOf("Thursday, December 31, 2026");
 const dec28Index = archiveHtml.indexOf("Monday, December 28, 2026");
 const dec26Index = archiveHtml.indexOf("Saturday, December 26, 2026");
-if (dec31Index === -1 || dec28Index === -1 || dec26Index === -1) {
-  fail("Archive is missing December 31, December 28, or December 26, 2026");
+if (jan2Index === -1 || dec31Index === -1 || dec28Index === -1 || dec26Index === -1) {
+  fail("Archive is missing January 2, 2027 or December 31, December 28, or December 26, 2026");
 }
-if (!(dec31Index < dec28Index && dec28Index < dec26Index)) {
-  fail("Archive should list Dec 31, 2026 first, then Dec 28, then Dec 26");
+if (!(jan2Index < dec31Index && dec31Index < dec28Index && dec28Index < dec26Index)) {
+  fail("Archive should list Jan 2, 2027 first, then Dec 31, Dec 28, and Dec 26, 2026");
+}
+if (!archiveHtml.includes("Saturday Edition · 16 stories · How It Works")) {
+  fail("Archive should mark the Saturday edition as including How It Works");
 }
 if (!archiveHtml.includes("Thursday Edition · 15 stories")) {
   fail("Archive should list the Thursday edition without a How It Works label");
